@@ -22,3 +22,6 @@ export {
   useInkHistory,
 } from "./use-ink-history";
 export type { InkHistory } from "./use-ink-history";
+
+export { exportPng } from "./export-png";
+export type { ExportPngOptions } from "./export-png";
