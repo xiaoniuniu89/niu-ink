@@ -11,3 +11,4 @@
 | 2026-11-28 | v1 eraser removes whole strokes only. | Simple, and works on the JSON with any renderer. Partial erase can come later by splitting strokes. Dan confirmed. |
 | 2026-11-28 | Spike #8 (ink over host content) runs after #7. | It may change #4 and #5, so it's better done once they exist. Dan confirmed. |
 | 2026-11-28 | Build issues run as cloud Claude sessions: tag @claude on the issue, the workflow opens a PR, the tech lead reviews it and lands it on main as one commit. | Dan asked for cloud sessions. Review before main keeps "one commit per issue". |
+| 2026-11-28 | Page format v1: page units (1 unit = 1 CSS px at zoom 1), default 1000 × 1414. Points are a flat `[x, y, pressure]` list, rounded to 0.1 and 0.01. **No timestamps.** 8-character random stroke ids. | Compact JSON. Nothing in v1 needs timing. It can come in v2 through `migratePage`. Default picked, for Dan to confirm. |
