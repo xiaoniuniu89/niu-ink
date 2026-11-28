@@ -7,7 +7,6 @@ type Info = {
   pressure: number;
   tiltX: number;
   tiltY: number;
-  coalesced: number;
 };
 
 const boxStyle = {
@@ -25,6 +24,8 @@ const boxStyle = {
 function App() {
   const boxRef = useRef<HTMLDivElement>(null);
   const [info, setInfo] = useState<Info | null>(null);
+  const [coalesced, setCoalesced] = useState(0);
+  const [cancelCount, setCancelCount] = useState(0);
   const hasCoalesced =
     typeof PointerEvent !== "undefined" &&
     "getCoalescedEvents" in PointerEvent.prototype;
@@ -50,17 +51,21 @@ function App() {
 
   const onPointer = (e: React.PointerEvent) => {
     const native = e.nativeEvent;
-    const coalesced =
-      e.type === "pointermove" && native.getCoalescedEvents
-        ? native.getCoalescedEvents().length
-        : 0;
+    // Only pointermove updates the coalesced count, so it survives pointerup.
+    if (e.type === "pointermove" && native.getCoalescedEvents) {
+      setCoalesced(native.getCoalescedEvents().length);
+    }
     setInfo({
       type: e.pointerType,
       pressure: e.pressure,
       tiltX: e.tiltX,
       tiltY: e.tiltY,
-      coalesced,
     });
+  };
+
+  const onPointerCancel = (e: React.PointerEvent) => {
+    setCancelCount((n) => n + 1);
+    onPointer(e);
   };
 
   return (
@@ -73,6 +78,7 @@ function App() {
         onPointerDown={onPointer}
         onPointerMove={onPointer}
         onPointerUp={onPointer}
+        onPointerCancel={onPointerCancel}
       >
         <strong>Pointer test box</strong>
         <pre>
@@ -80,8 +86,9 @@ function App() {
             ? `pointerType: ${info.type}
 pressure: ${info.pressure.toFixed(3)}
 tiltX: ${info.tiltX}  tiltY: ${info.tiltY}
-coalesced events (last move): ${info.coalesced}`
+coalesced events (last move): ${coalesced}`
             : "Touch or draw here."}
+          {"\n"}pointercancel count: {cancelCount}
           {"\n"}getCoalescedEvents exists: {String(hasCoalesced)}
         </pre>
       </div>
