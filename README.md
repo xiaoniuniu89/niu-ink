@@ -36,7 +36,7 @@ function Notes() {
 }
 ```
 
-`onChange` is called once per finished stroke with a new page (the input is never mutated). `readOnly` turns drawing off; fingers still scroll. Only the Pencil (and a mouse on desktop) draws. Don't set `touch-action` on wrappers around the canvas: it would stop finger scrolling and pinch-zoom.
+`onChange` is called once per finished stroke with a new page (the input is never mutated). Treat `page` like a controlled input: have `onChange` update `page` straight away (e.g. `setPage`) and save afterwards. If the page isn't passed back, strokes are lost. `readOnly` turns drawing off; fingers still scroll. Only the Pencil (and a mouse on desktop) draws. Don't set `touch-action` on wrappers around the canvas: it would stop finger scrolling and pinch-zoom.
 
 ## Page format
 

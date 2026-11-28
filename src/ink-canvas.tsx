@@ -12,7 +12,12 @@ const GRID_COLOR = "#d8d8d8";
 
 export interface InkCanvasProps {
   page: Page;
-  /** Called once per finished stroke with a new Page. The input is never mutated. */
+  /**
+   * Called once per finished stroke with a new Page. The input is never mutated.
+   * Treat `page` like a controlled input: update it straight away (e.g. `setPage`),
+   * then save afterwards. The canvas builds the next stroke on the page it last
+   * emitted, but a host that doesn't pass the new page back will lose strokes.
+   */
   onChange?: (page: Page) => void;
   /** No drawing. Fingers still scroll. */
   readOnly?: boolean;
@@ -30,12 +35,17 @@ const surfaceStyle: CSSProperties = {
   WebkitTapHighlightColor: "transparent",
 };
 
-const svgStyle: CSSProperties = { display: "block", width: "100%", height: "auto" };
+const svgStyle: CSSProperties = {
+  display: "block",
+  width: "100%",
+  height: "auto",
+};
 const liveSvgStyle: CSSProperties = {
-  ...svgStyle,
+  display: "block",
   position: "absolute",
   top: 0,
   left: 0,
+  width: "100%",
   height: "100%",
   pointerEvents: "none",
 };
@@ -87,8 +97,15 @@ const hasStylus = (list: TouchList) =>
     (t) => (t as Touch & { touchType?: string }).touchType === "stylus",
   );
 
-export function InkCanvas({ page, onChange, readOnly, className, style }: InkCanvasProps) {
+export function InkCanvas({
+  page,
+  onChange,
+  readOnly,
+  className,
+  style,
+}: InkCanvasProps) {
   const surfaceRef = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
   const livePathRef = useRef<SVGPathElement>(null);
   const pageRef = useRef(page);
   const onChangeRef = useRef(onChange);
@@ -105,7 +122,8 @@ export function InkCanvas({ page, onChange, readOnly, className, style }: InkCan
     const el = surfaceRef.current;
     if (!el || readOnly) return;
     const onTouch = (e: TouchEvent) => {
-      if (hasStylus(e.changedTouches) || hasStylus(e.touches)) e.preventDefault();
+      if (hasStylus(e.changedTouches) || hasStylus(e.touches))
+        e.preventDefault();
     };
     el.addEventListener("touchstart", onTouch, { passive: false });
     el.addEventListener("touchmove", onTouch, { passive: false });
@@ -128,6 +146,14 @@ export function InkCanvas({ page, onChange, readOnly, className, style }: InkCan
     livePathRef.current?.setAttribute("d", "");
   };
 
+  // A pen going read-only mid-stroke drops the stroke.
+  useEffect(() => {
+    if (readOnly && activeRef.current) {
+      activeRef.current = null;
+      clearLive();
+    }
+  }, [readOnly]);
+
   const scheduleLive = () => {
     if (frameRef.current) return;
     frameRef.current = requestAnimationFrame(() => {
@@ -144,9 +170,9 @@ export function InkCanvas({ page, onChange, readOnly, className, style }: InkCan
   const addEventPoints = (e: ReactPointerEvent<HTMLDivElement>) => {
     const active = activeRef.current;
     if (!active) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    if (rect.width === 0) return;
-    const scale = pageRef.current.width / rect.width;
+    const ctm = svgRef.current?.getScreenCTM();
+    if (!ctm) return;
+    const inv = ctm.inverse();
     const native = e.nativeEvent;
     const coalesced = native.getCoalescedEvents?.() ?? [];
     const events: { clientX: number; clientY: number; pressure: number }[] =
@@ -155,9 +181,10 @@ export function InkCanvas({ page, onChange, readOnly, className, style }: InkCan
     const points = active.stroke.points;
     for (const p of events) {
       const pressure = mouse ? 0.5 : p.pressure || 0.5;
+      const pt = new DOMPoint(p.clientX, p.clientY).matrixTransform(inv);
       points.push(
-        Math.round((p.clientX - rect.left) * scale * 10) / 10,
-        Math.round((p.clientY - rect.top) * scale * 10) / 10,
+        Math.round(pt.x * 10) / 10,
+        Math.round(pt.y * 10) / 10,
         Math.round(pressure * 100) / 100,
       );
     }
@@ -188,21 +215,25 @@ export function InkCanvas({ page, onChange, readOnly, className, style }: InkCan
     scheduleLive();
   };
 
-  const finish = (e: ReactPointerEvent<HTMLDivElement>, addFinal: boolean) => {
+  // Never add points on up/cancel: a pen reports pressure 0 on pointerup.
+  const finish = (e: ReactPointerEvent<HTMLDivElement>) => {
     const active = activeRef.current;
     if (!active || active.pointerId !== e.pointerId) return;
-    if (addFinal) addEventPoints(e);
     activeRef.current = null;
     clearLive();
     if (active.stroke.points.length < 3) return;
     const p = pageRef.current;
-    onChangeRef.current?.({ ...p, strokes: [...p.strokes, active.stroke] });
+    const next = { ...p, strokes: [...p.strokes, active.stroke] };
+    onChangeRef.current?.(next);
+    // Keep a quick second stroke from building on a stale page.
+    pageRef.current = next;
   };
 
   const { pen, highlighter } = useMemo(() => {
     const pen: Stroke[] = [];
     const highlighter: Stroke[] = [];
-    for (const s of page.strokes) (s.tool === "highlighter" ? highlighter : pen).push(s);
+    for (const s of page.strokes)
+      (s.tool === "highlighter" ? highlighter : pen).push(s);
     return { pen, highlighter };
   }, [page.strokes]);
 
@@ -215,25 +246,32 @@ export function InkCanvas({ page, onChange, readOnly, className, style }: InkCan
       style={{ ...surfaceStyle, ...style }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
-      onPointerUp={(e) => finish(e, true)}
-      onPointerCancel={(e) => finish(e, false)}
+      onPointerUp={finish}
+      onPointerCancel={finish}
+      onLostPointerCapture={finish}
     >
-      <svg viewBox={viewBox} style={svgStyle}>
-        <BackgroundLines background={page.background} width={page.width} height={page.height} />
-        <g opacity={0.4} style={{ mixBlendMode: "multiply" }}>
-          {highlighter.map((s) => (
-            <StrokePath key={s.id} stroke={s} />
-          ))}
-        </g>
-        <g>
-          {pen.map((s) => (
-            <StrokePath key={s.id} stroke={s} />
-          ))}
-        </g>
-      </svg>
-      <svg viewBox={viewBox} style={liveSvgStyle}>
-        <path ref={livePathRef} d="" fill={PEN.color} />
-      </svg>
+      <div style={{ position: "relative" }}>
+        <svg ref={svgRef} viewBox={viewBox} style={svgStyle}>
+          <BackgroundLines
+            background={page.background}
+            width={page.width}
+            height={page.height}
+          />
+          <g opacity={0.4} style={{ mixBlendMode: "multiply" }}>
+            {highlighter.map((s) => (
+              <StrokePath key={s.id} stroke={s} />
+            ))}
+          </g>
+          <g>
+            {pen.map((s) => (
+              <StrokePath key={s.id} stroke={s} />
+            ))}
+          </g>
+        </svg>
+        <svg viewBox={viewBox} style={liveSvgStyle}>
+          <path ref={livePathRef} d="" fill={PEN.color} />
+        </svg>
+      </div>
     </div>
   );
 }
