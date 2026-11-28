@@ -25,6 +25,19 @@ npm run demo
 
 Open the `Network` address it prints (for example `http://192.168.1.20:5173/`) in Safari on the iPad. The iPad must be on the same Wi-Fi as the computer.
 
+## Usage
+
+```tsx
+import { InkCanvas, createPage } from "niu-ink";
+
+function Notes() {
+  const [page, setPage] = useState(() => createPage());
+  return <InkCanvas page={page} onChange={setPage} />;
+}
+```
+
+`onChange` is called once per finished stroke with a new page (the input is never mutated). Treat `page` like a controlled input: have `onChange` update `page` straight away (e.g. `setPage`) and save afterwards. If the page isn't passed back, strokes are lost. `readOnly` turns drawing off; fingers still scroll. Only the Pencil (and a mouse on desktop) draws. Don't set `touch-action` on wrappers around the canvas: it would stop finger scrolling and pinch-zoom.
+
 ## Page format
 
 A page is plain JSON. Save it however you like and load it back with `migratePage`, which checks the shape and upgrades older versions.

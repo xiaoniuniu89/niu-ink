@@ -1,6 +1,29 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { version } from "../src/index";
+import { InkCanvas, createPage, createStroke, version } from "../src/index";
+import type { Background, Page, Stroke } from "../src/index";
+
+function testStrokes(count: number, page: Page): Stroke[] {
+  const out: Stroke[] = [];
+  for (let n = 0; n < count; n++) {
+    const s = createStroke("pen", "#1a1a1a", 3);
+    const len = 20 + Math.floor(Math.random() * 41);
+    const x0 = 40 + Math.random() * (page.width - 200);
+    const y0 = 40 + Math.random() * (page.height - 80);
+    const amp = 6 + Math.random() * 12;
+    const freq = 0.3 + Math.random() * 0.4;
+    for (let i = 0; i < len; i++) {
+      s.points.push(
+        Math.round((x0 + i * 3) * 10) / 10,
+        Math.round((y0 + Math.sin(i * freq) * amp) * 10) / 10,
+        Math.round((0.3 + 0.5 * Math.abs(Math.sin(i * 0.2))) * 100) / 100,
+      );
+    }
+    out.push(s);
+  }
+  return out;
+}
+
 
 type Info = {
   type: string;
@@ -22,6 +45,8 @@ const boxStyle = {
 } as const;
 
 function App() {
+  const [page, setPage] = useState<Page>(() => createPage());
+  const [readOnly, setReadOnly] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const [info, setInfo] = useState<Info | null>(null);
   const [coalesced, setCoalesced] = useState(0);
@@ -72,6 +97,40 @@ function App() {
     <main>
       <h1>niu-ink demo</h1>
       <p>Version {version}. Pencil should not scroll; fingers should.</p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "8px 0" }}>
+        <button onClick={() => setPage((p) => ({ ...p, strokes: [] }))}>Clear</button>
+        {(["plain", "lined", "grid"] as Background[]).map((b) => (
+          <button
+            key={b}
+            disabled={page.background === b}
+            onClick={() => setPage((p) => ({ ...p, background: b }))}
+          >
+            {b}
+          </button>
+        ))}
+        <button
+          onClick={() =>
+            setPage((p) => ({ ...p, strokes: [...p.strokes, ...testStrokes(2000, p)] }))
+          }
+        >
+          Add 2,000 test strokes
+        </button>
+        <label>
+          <input
+            type="checkbox"
+            checked={readOnly}
+            onChange={(e) => setReadOnly(e.target.checked)}
+          />{" "}
+          Read-only
+        </label>
+        <span>Strokes: {page.strokes.length}</span>
+      </div>
+      <InkCanvas
+        page={page}
+        onChange={setPage}
+        readOnly={readOnly}
+        style={{ border: "1px solid #ccc", background: "#fff", marginBottom: 16 }}
+      />
       <div
         ref={boxRef}
         style={boxStyle}
