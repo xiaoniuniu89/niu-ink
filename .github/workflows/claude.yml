@@ -45,9 +45,9 @@ jobs:
             actions: read
           claude_args: '--allowedTools "Bash(npm ci),Bash(npm install:*),Bash(npm run:*),Bash(node:*),Bash(npx:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*)"'
 
-      # Work started from an issue: refresh the lockfile, run the checks, and open a PR to main for review.
-      # The tech lead reviews it and lands it on main as one commit.
-      - name: Check and open a PR
+      # Work started from an issue: refresh the lockfile and run the checks on Claude's branch.
+      # The tech lead opens the PR (Actions may not create PRs in this repo), reviews it and lands it on main as one commit.
+      - name: Check the branch
         if: steps.claude.outputs.branch_name != '' && github.event.issue.pull_request == null
         env:
           GH_TOKEN: ${{ github.token }}
@@ -69,5 +69,3 @@ jobs:
             npm run typecheck
             npm run lint
           fi
-          subject="$(git log -1 --no-merges --format=%s "origin/$BRANCH")"
-          gh pr view "$BRANCH" >/dev/null 2>&1 || gh pr create --base main --head "$BRANCH" --title "$subject" --body "Closes #$ISSUE"
