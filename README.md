@@ -38,6 +38,22 @@ function Notes() {
 
 `onChange` is called once per finished stroke with a new page (the input is never mutated). Treat `page` like a controlled input: have `onChange` update `page` straight away (e.g. `setPage`) and save afterwards. If the page isn't passed back, strokes are lost. `readOnly` turns drawing off; fingers still scroll. Only the Pencil (and a mouse on desktop) draws. Don't set `touch-action` on wrappers around the canvas: it would stop finger scrolling and pinch-zoom.
 
+## Tools and undo
+
+`InkCanvas` takes a `tool` prop (default: thin black pen): `{ type: "pen" | "highlighter", color, width }` or `{ type: "eraser" }`. `COLORS` (black, blue, red) and `WIDTHS` (thin and thick, per tool) hold the presets. The highlighter is see-through and drawn under the pen strokes. The eraser removes whole strokes; one drag is one `onChange`.
+
+`useInkHistory` keeps undo and redo (up to 100 steps). `<InkToolbar>` is an optional toolbar; use your own instead if you like.
+
+```tsx
+const { page, onChange, undo, redo, canUndo, canRedo } = useInkHistory(createPage());
+const [tool, setTool] = useState<InkTool>(DEFAULT_TOOL);
+
+<InkToolbar tool={tool} onToolChange={setTool} onUndo={undo} onRedo={redo} canUndo={canUndo} canRedo={canRedo} />
+<InkCanvas page={page} onChange={onChange} tool={tool} />
+```
+
+`reset(page)` replaces the page and clears the history (e.g. when loading another page). With your own state, use the plain `pushHistory`, `undoHistory`, `redoHistory` and `resetHistory` functions. Keyboard shortcuts are up to the host.
+
 ## Page format
 
 A page is plain JSON. Save it however you like and load it back with `migratePage`, which checks the shape and upgrades older versions.
