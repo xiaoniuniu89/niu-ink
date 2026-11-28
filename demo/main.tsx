@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { InkCanvas, createPage, createStroke, exportPng, version } from "../src/index";
-import type { Background, Page, Stroke } from "../src/index";
+import {
+  DEFAULT_TOOL,
+  InkCanvas,
+  InkToolbar,
+  createPage,
+  createStroke,
+  exportPng,
+  useInkHistory,
+  version,
+} from "../src/index";
+import type { Background, InkTool, Page, Stroke } from "../src/index";
 
 function testStrokes(count: number, page: Page): Stroke[] {
   const out: Stroke[] = [];
@@ -45,7 +54,9 @@ const boxStyle = {
 } as const;
 
 function App() {
-  const [page, setPage] = useState<Page>(() => createPage());
+  const { page, onChange: setPage, undo, redo, canUndo, canRedo } =
+    useInkHistory(createPage());
+  const [tool, setTool] = useState<InkTool>(DEFAULT_TOOL);
   const [readOnly, setReadOnly] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const [info, setInfo] = useState<Info | null>(null);
@@ -74,6 +85,16 @@ function App() {
     };
   }, []);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
+      e.preventDefault();
+      if (e.shiftKey) redo();
+      else undo();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [undo, redo]);
   const [withBackground, setWithBackground] = useState(true);
   const downloadPng = async () => {
     const blob = await exportPng(page, { background: withBackground });
@@ -109,19 +130,22 @@ function App() {
       <h1>niu-ink demo</h1>
       <p>Version {version}. Pencil should not scroll; fingers should.</p>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "8px 0" }}>
-        <button onClick={() => setPage((p) => ({ ...p, strokes: [] }))}>Clear</button>
+        <button onClick={() => setPage({ ...page, strokes: [] })}>Clear</button>
         {(["plain", "lined", "grid"] as Background[]).map((b) => (
           <button
             key={b}
             disabled={page.background === b}
-            onClick={() => setPage((p) => ({ ...p, background: b }))}
+            onClick={() => setPage({ ...page, background: b })}
           >
             {b}
           </button>
         ))}
         <button
           onClick={() =>
-            setPage((p) => ({ ...p, strokes: [...p.strokes, ...testStrokes(2000, p)] }))
+            setPage({
+              ...page,
+              strokes: [...page.strokes, ...testStrokes(2000, page)],
+            })
           }
         >
           Add 2,000 test strokes
@@ -145,8 +169,19 @@ function App() {
         </label>
         <span>Strokes: {page.strokes.length}</span>
       </div>
+      <div style={{ margin: "8px 0" }}>
+        <InkToolbar
+          tool={tool}
+          onToolChange={setTool}
+          onUndo={undo}
+          onRedo={redo}
+          canUndo={canUndo}
+          canRedo={canRedo}
+        />
+      </div>
       <InkCanvas
         page={page}
+        tool={tool}
         onChange={setPage}
         readOnly={readOnly}
         style={{ border: "1px solid #ccc", background: "#fff", marginBottom: 16 }}
