@@ -14,3 +14,6 @@
 | 2026-11-28 | Page format v1: page units (1 unit = 1 CSS px at zoom 1), default 1000 × 1414. Points are a flat `[x, y, pressure]` list, rounded to 0.1 and 0.01. **No timestamps.** 8-character random stroke ids. | Compact JSON. Nothing in v1 needs timing. It can come in v2 through `migratePage`. Default picked, for Dan to confirm. |
 | 2026-11-28 | `InkCanvas` is a controlled component. The host updates `page` straight away in `onChange` and saves afterwards. | Simple and standard React. It avoids strokes flashing or getting lost while a save is in flight. |
 | 2026-11-28 | With `readOnly`, the Pencil scrolls like a finger. | Nothing to draw, so no reason to block it. Default, for Dan to confirm. |
+| 2026-11-28 | Tools: black, blue and red. Pen widths 2.5 and 5, highlighter widths 14 and 28. Highlighter is 40% see-through and multiplies under the ink. | A small, fixed set, as #6 asked. Values picked for Dan to tune. |
+| 2026-11-28 | Picking a colour or thickness while the eraser is on switches back to the pen. One erase gesture is one undo step. History keeps 100 steps. | Least surprise. Defaults, for Dan to confirm. |
+| 2026-11-28 | PNG export draws from the JSON (scale 2 by default) and lowers the scale to stay under iOS Safari's 16.7-megapixel canvas limit. | Works off screen, with no Safari SVG-to-canvas gotchas (spike 2). |
