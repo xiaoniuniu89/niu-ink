@@ -1,1 +1,4 @@
 export const version = "0.0.0";
+
+export { PAGE_VERSION, addPoint, createPage, createStroke, migratePage } from "./page";
+export type { Background, Page, Stroke, Tool } from "./page";

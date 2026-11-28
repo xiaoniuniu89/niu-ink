@@ -24,3 +24,29 @@ npm run demo
 ```
 
 Open the `Network` address it prints (for example `http://192.168.1.20:5173/`) in Safari on the iPad. The iPad must be on the same Wi-Fi as the computer.
+
+## Page format
+
+A page is plain JSON. Save it however you like and load it back with `migratePage`, which checks the shape and upgrades older versions.
+
+```json
+{
+  "version": 1,
+  "width": 1000,
+  "height": 1414,
+  "background": "plain",
+  "strokes": [
+    {
+      "id": "k3j9x0qa",
+      "tool": "pen",
+      "color": "#1a1a1a",
+      "width": 4,
+      "points": [100.5, 200, 0.42, 101.2, 201.4, 0.55, 103, 204.8, 0.61]
+    }
+  ]
+}
+```
+
+- `background` is `"plain"`, `"lined"` or `"grid"`. `tool` is `"pen"` or `"highlighter"`.
+- `width` and `height` are page units (1 unit = 1 CSS px at zoom 1).
+- `points` is flat: `x, y, pressure, x, y, pressure, ...`. Pressure is 0 to 1. `addPoint` rounds x/y to 1 decimal and pressure to 2.
