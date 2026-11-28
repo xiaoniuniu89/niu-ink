@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { InkCanvas, createPage, createStroke, version } from "../src/index";
+import { InkCanvas, createPage, createStroke, exportPng, version } from "../src/index";
 import type { Background, Page, Stroke } from "../src/index";
 
 function testStrokes(count: number, page: Page): Stroke[] {
@@ -74,6 +74,17 @@ function App() {
     };
   }, []);
 
+  const [withBackground, setWithBackground] = useState(true);
+  const downloadPng = async () => {
+    const blob = await exportPng(page, { background: withBackground });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "page.png";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   const onPointer = (e: React.PointerEvent) => {
     const native = e.nativeEvent;
     // Only pointermove updates the coalesced count, so it survives pointerup.
@@ -122,6 +133,15 @@ function App() {
             onChange={(e) => setReadOnly(e.target.checked)}
           />{" "}
           Read-only
+        </label>
+        <button onClick={downloadPng}>Download PNG</button>
+        <label>
+          <input
+            type="checkbox"
+            checked={withBackground}
+            onChange={(e) => setWithBackground(e.target.checked)}
+          />{" "}
+          with background
         </label>
         <span>Strokes: {page.strokes.length}</span>
       </div>

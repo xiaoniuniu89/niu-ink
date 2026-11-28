@@ -5,3 +5,6 @@ export type { Background, Page, Stroke, Tool } from "./page";
 
 export { InkCanvas } from "./ink-canvas";
 export type { InkCanvasProps } from "./ink-canvas";
+
+export { exportPng } from "./export-png";
+export type { ExportPngOptions } from "./export-png";
