@@ -216,6 +216,8 @@ export function InkCanvas({
   const activeRef = useRef<Active | null>(null);
   // Strokes the eraser has touched in the current drag; hidden until pointer up.
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  // Style of the stroke being drawn, fixed at pointerdown so a mid-stroke tool change can't alter it.
+  const [live, setLive] = useState<{ color: string; highlighter: boolean } | null>(null);
   const frameRef = useRef(0);
 
   useEffect(() => {
@@ -257,7 +259,8 @@ export function InkCanvas({
     if (readOnly && activeRef.current) {
       activeRef.current = null;
       clearLive();
-      setHidden(new Set());
+      setHidden((h) => (h.size ? new Set() : h));
+      setLive(null);
     }
   }, [readOnly]);
 
@@ -342,6 +345,7 @@ export function InkCanvas({
       pointerId: e.pointerId,
       stroke: createStroke(tool.type, tool.color, tool.width),
     };
+    setLive({ color: tool.color, highlighter: tool.type === "highlighter" });
     addEventPoints(e);
     scheduleLive();
   };
@@ -358,11 +362,12 @@ export function InkCanvas({
     if (!active || active.pointerId !== e.pointerId) return;
     activeRef.current = null;
     clearLive();
+    setLive(null);
     const p = pageRef.current;
     let next: Page;
     if (active.kind === "erase") {
-      setHidden(new Set());
       if (active.erased.size === 0) return;
+      setHidden(new Set());
       next = { ...p, strokes: p.strokes.filter((s) => !active.erased.has(s.id)) };
     } else {
       if (active.stroke.points.length < 3) return;
@@ -414,19 +419,15 @@ export function InkCanvas({
             ))}
           </g>
         </svg>
-        <svg viewBox={viewBox} style={liveSvgStyle}>
-          <g
-            opacity={tool.type === "highlighter" ? 0.4 : 1}
-            style={{
-              mixBlendMode: tool.type === "highlighter" ? "multiply" : "normal",
-            }}
-          >
-            <path
-              ref={livePathRef}
-              d=""
-              fill={tool.type === "eraser" ? "none" : tool.color}
-            />
-          </g>
+        <svg
+          viewBox={viewBox}
+          style={
+            live?.highlighter
+              ? { ...liveSvgStyle, opacity: 0.4, mixBlendMode: "multiply" }
+              : liveSvgStyle
+          }
+        >
+          <path ref={livePathRef} d="" fill={live?.color ?? "none"} />
         </svg>
       </div>
     </div>
